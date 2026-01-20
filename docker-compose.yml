@@ -1,0 +1,74 @@
+services:
+  metabase_zero:
+    image: metabase/metabase:v0.57.7.11
+    container_name: my_metabase_zero
+    restart: always
+
+    #Для внутрішнього мережевого зв'язку між програмами, що
+    #працюють у різних контейнерах, в одній мережі 
+    hostname: metabase_zero
+
+    expose:
+      - "3000" # тільки внутрішній порт
+#    ports:
+#    - 3000:3000
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase_app_db
+      MB_DB_PORT: 5432
+      #змінні для підключення до БД, записані в .env файлі
+      MB_DB_USER: ${MB_DB_USER}
+      MB_DB_PASS: ${MB_DB_PASS}
+      MB_DB_HOST: postgres_zero
+  
+    networks:
+      - meta_post_zero
+  
+    #volumes:
+    #  - ./meta_volum:/dev/random
+    
+    # Використовуємо залежність, щоб база даних запускалася раніше
+    depends_on:
+      - postgres_zero
+
+  postgres_zero:
+    image: postgres:14
+    container_name: postgress_meta_zero
+    hostname: postgres_zero
+    restart: always
+  
+    environment:
+      #змінні для підключення до БД, записані в .env файлі
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: metabase_app_db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  
+    volumes:
+      - ./pg_data_zero:/var/lib/postgresql/data
+    networks:
+      - meta_post_zero
+    
+  nginx_proxy:
+    image: nginx:alpine
+    container_name: nginx_meta_zero
+    restart: always
+    ports:
+      - "80:80"
+    # expose:
+    #   - "80"                  # тільки внутрішній порт
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      #для авторизації
+      - ./htpasswd/.htpasswd:/etc/nginx/.htpasswd:ro
+
+    
+    networks:
+      - meta_post_zero
+
+    # Використовуємо залежність, щоб metabase запускался раніше
+    depends_on:
+      - metabase_zero    
+
+networks:
+  meta_post_zero:
+    driver: bridge
